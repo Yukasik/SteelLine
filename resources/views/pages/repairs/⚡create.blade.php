@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\Equipment;
 use App\Models\Repair;
 use App\Models\Status;
 use Illuminate\Validation\Rule;
+use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Component;
 
@@ -14,11 +16,41 @@ new #[Title('Заявка на ремонт')] class extends Component {
     public string $date = '';
     public string $description = '';
 
+    public function updatedWorkshop(): void
+    {
+        $this->equipment = '';
+        $this->inventory = '';
+    }
+
+    public function updatedEquipment(string $value): void
+    {
+        $found = Equipment::where('workshop', $this->workshop)
+            ->where('name', $value)
+            ->first();
+
+        if ($found) {
+            $this->inventory = $found->inventory;
+        }
+    }
+
+    #[Computed]
+    public function availableEquipment()
+    {
+        if ($this->workshop === '') {
+            return collect();
+        }
+
+        return Equipment::where('workshop', $this->workshop)->orderBy('name')->get();
+    }
+
     protected function rules(): array
     {
         return [
             'workshop' => ['required', Rule::in(Repair::WORKSHOPS)],
-            'equipment' => ['required', Rule::in(Repair::EQUIPMENT)],
+            'equipment' => [
+                'required',
+                Rule::exists('equipment', 'name')->where('workshop', $this->workshop),
+            ],
             'inventory' => ['required', 'regex:/^\d{6}$/'],
             'priority' => ['required', Rule::in(Repair::PRIORITIES)],
             'date' => ['required', 'date', 'after_or_equal:today'],
@@ -51,23 +83,25 @@ new #[Title('Заявка на ремонт')] class extends Component {
     </flux:subheading>
 
     <form wire:submit="save" class="grid gap-6 sm:grid-cols-2">
-        <flux:select wire:model="workshop" label="Цех" required>
+        <flux:select wire:model.live="workshop" label="Цех" required>
             <flux:select.option value="">Выберите цех</flux:select.option>
 
             @foreach (Repair::WORKSHOPS as $item)
-                <flux:select.option :value="$item">
-                    {{ $item }}
-                </flux:select.option>
+            <flux:select.option :value="$item">
+                {{ $item }}
+            </flux:select.option>
             @endforeach
         </flux:select>
 
-        <flux:select wire:model="equipment" label="Оборудование" required>
-            <flux:select.option value="">Выберите оборудование</flux:select.option>
+        <flux:select wire:model.live="equipment" label="Оборудование" required :disabled="$workshop === ''">
+            <flux:select.option value="">
+                {{ $workshop === '' ? 'Сначала выберите цех' : 'Выберите оборудование' }}
+            </flux:select.option>
 
-            @foreach (Repair::EQUIPMENT as $item)
-                <flux:select.option :value="$item">
-                    {{ $item }}
-                </flux:select.option>
+            @foreach ($this->availableEquipment as $item)
+            <flux:select.option :value="$item->name">
+                {{ $item->name }} (инв. № {{ $item->inventory }})
+            </flux:select.option>
             @endforeach
         </flux:select>
 
@@ -83,7 +117,6 @@ new #[Title('Заявка на ремонт')] class extends Component {
             placeholder="004512"
             required />
 
-
         <flux:input
             wire:model="date"
             type="date"
@@ -94,7 +127,7 @@ new #[Title('Заявка на ремонт')] class extends Component {
         <div class="sm:col-span-2">
             <flux:radio.group wire:model="priority" label="Приоритет">
                 @foreach (Repair::PRIORITIES as $item)
-                    <flux:radio :value="$item" :label="$item" />
+                <flux:radio :value="$item" :label="$item" />
                 @endforeach
             </flux:radio.group>
         </div>

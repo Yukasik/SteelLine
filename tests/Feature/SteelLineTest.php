@@ -3,6 +3,7 @@
 use App\Models\Repair;
 use App\Models\Status;
 use App\Models\User;
+use App\Models\Equipment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
 
@@ -70,10 +71,12 @@ test('создание заявки: проверка данных и стату
         ->call('save')
         ->assertHasErrors(['workshop', 'equipment', 'inventory', 'date', 'description']);
 
+    $equipment = Equipment::where('workshop', Repair::WORKSHOPS[0])->first();
+
     Livewire::actingAs($this->user)->test('pages::repairs.create')
-        ->set('workshop', Repair::WORKSHOPS[0])
-        ->set('equipment', Repair::EQUIPMENT[0])
-        ->set('inventory', '004512')
+        ->set('workshop', $equipment->workshop)
+        ->set('equipment', $equipment->name)
+        ->set('inventory', $equipment->inventory)
         ->set('priority', 'срочный')
         ->set('date', now()->addDay()->toDateString())
         ->set('description', 'Сильная вибрация подшипника на валу')
@@ -81,7 +84,7 @@ test('создание заявки: проверка данных и стату
         ->assertHasNoErrors()
         ->assertRedirect(route('repairs.index'));
 
-    $repair = Repair::where('inventory', '004512')->first();
+    $repair = Repair::where('inventory', $equipment->inventory)->first();
     expect($repair)->not->toBeNull();
     expect($repair->status->title)->toBe('новая');
     expect($repair->user_id)->toBe($this->user->id);

@@ -1,18 +1,18 @@
 @props(['repair'])
 
 @php
-    $priorityColor = match ($repair->priority) {
-        'аварийный' => 'red',
-        'срочный' => 'amber',
-        default => 'zinc',
-    };
+$priorityColor = match ($repair->priority) {
+'аварийный' => 'red',
+'срочный' => 'amber',
+default => 'zinc',
+};
 
-    $color = match ($repair->status->title) {
-        'в работе' => 'blue',
-        'выполнена' => 'green',
-        'отклонена' => 'red',
-        default => 'zinc',
-    };
+$color = match ($repair->status->title) {
+'в работе' => 'blue',
+'выполнена' => 'green',
+'отклонена' => 'red',
+default => 'zinc',
+};
 @endphp
 
 <article {{ $attributes->class('rounded-xl border border-zinc-200 p-4 dark:border-zinc-700') }}>
@@ -38,10 +38,28 @@
         <dd class="break-words">{{ $repair->description }}</dd>
 
         @if ($repair->comment)
-            <dt class="text-zinc-500">Комментарий механика</dt>
-            <dd class="break-words">{{ $repair->comment }}</dd>
+        <dt class="text-zinc-500">Комментарий механика</dt>
+        <dd class="break-words">{{ $repair->comment }}</dd>
         @endif
     </dl>
+
+    @if ($repair->histories->isNotEmpty())
+    <div class="mt-4 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+        <div class="mb-1.5 text-xs font-medium text-zinc-500">История изменений</div>
+        <ul class="space-y-1 text-xs text-zinc-600 dark:text-zinc-400">
+            @foreach ($repair->histories as $history)
+            <li>
+                <span class="font-medium">{{ $history->created_at->format('d.m.Y H:i') }}</span>
+                — статус «{{ $history->status->title }}»
+                ({{ $history->user->fullName() }})
+                @if ($history->comment)
+                : <span class="italic">{{ $history->comment }}</span>
+                @endif
+            </li>
+            @endforeach
+        </ul>
+    </div>
+    @endif
 
     {{ $actions ?? '' }}
 </article>
